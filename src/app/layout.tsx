@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import Link from "next/link";
+import UsageBadge from "@/components/UsageBadge";
 import "./globals.css";
 
 // The site's public address, used for link previews in group chats.
@@ -24,7 +26,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <footer className="site-footer">
+          <Link href="/privacy">Privacy</Link> · <Link href="/security">Security</Link>
+        </footer>
+        <UsageBadge />
+      </body>
     </html>
   );
 }

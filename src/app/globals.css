@@ -261,3 +261,56 @@ select { width: auto; }
   .add-cal-buttons { grid-template-columns: 1fr; }
   .mode button span { display: none; }
 }
+
+/* ---------- Add to calendar ---------- */
+.atc { display: flex; flex-direction: column; gap: 8px; }
+.atc-primary {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  background: var(--brand); color: #fff; font-weight: 700; font-size: 1.05rem; text-decoration: none;
+  padding: 15px 16px; border-radius: 14px; box-shadow: 0 6px 18px rgba(79, 70, 229, 0.25);
+}
+.atc-primary:hover { background: var(--brand-dark); }
+.atc.compact .atc-primary { font-size: 0.98rem; padding: 11px 14px; box-shadow: none; }
+.atc-others { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; font-size: 0.9rem; color: var(--muted); }
+.atc-others a { color: var(--brand); font-weight: 600; text-decoration: none; }
+.atc-others a:hover { text-decoration: underline; }
+.atc-note { font-size: 0.85rem; color: var(--muted); text-align: center; }
+.rsvp-nudge { display: flex; flex-direction: column; gap: 10px; background: var(--free-soft); border-radius: 12px; padding: 12px; }
+.rsvp-nudge strong { color: #166534; font-size: 0.95rem; }
+.final-actions { display: flex; flex-direction: column; gap: 6px; min-width: 260px; }
+
+.link.danger { color: var(--danger); }
+
+/* ---------- Usage counter (bottom right) ---------- */
+.usage {
+  position: fixed; right: 14px; bottom: 14px; z-index: 20;
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(6px);
+  border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow);
+  padding: 6px 12px; font-size: 0.8rem; color: var(--muted);
+}
+.usage strong { color: var(--text); }
+.usage-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2); }
+body { padding-bottom: 56px; } /* room so the counter never covers the last buttons */
+
+/* ---------- Site footer ---------- */
+.site-footer { text-align: center; font-size: 0.85rem; color: var(--muted); padding: 8px 20px 24px; }
+.site-footer a { color: var(--muted); }
+
+/* ---------- Privacy / Security pages ---------- */
+.doc { max-width: 720px; margin: 0 auto; padding: 32px 20px 48px; display: flex; flex-direction: column; gap: 14px; }
+.doc h1 { font-size: 2rem; letter-spacing: -0.02em; margin-top: 12px; }
+.doc h2 { font-size: 1.2rem; margin-top: 18px; }
+.doc p, .doc li { color: #374151; }
+.doc ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+.doc .summary { background: var(--brand-soft); border-radius: 14px; padding: 14px 16px; }
+.doc table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+.doc th, .doc td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
+
+.notice-ok { background: var(--free-soft); color: #166534; border-radius: 10px; padding: 10px 12px; font-size: 0.95rem; }
+
+/* On phones the counter sits at the very bottom instead of floating over buttons. */
+@media (max-width: 640px) {
+  .usage { position: static; margin: 0 auto 18px; width: fit-content; box-shadow: none; }
+  body { padding-bottom: 0; }
+}

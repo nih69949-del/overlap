@@ -16,7 +16,8 @@ import {
 } from "@/lib/time";
 import { clearMe, getMe, getOwnerToken, lastName, saveMe, type Me } from "@/lib/local";
 import { LIMITS, type EventPayload, type PublicResponse } from "@/lib/types";
-import { googleCalendarUrl, icsUrl, outlookCalendarUrl } from "@/lib/calendar";
+import AddToCalendar from "./AddToCalendar";
+import DeleteEventButton from "./DeleteEventButton";
 
 const POLL_MS = 5000;
 const SAVE_DELAY_MS = 600;
@@ -418,6 +419,12 @@ export default function EventClient({ initial, isNew }: { initial: EventPayload;
 
       <footer className="foot muted small">
         <Link href="/">Make your own event</Link> · Free, no accounts
+        {ownerToken && (
+          <>
+            {" "}
+            · <DeleteEventButton id={event.id} ownerToken={ownerToken} />
+          </>
+        )}
       </footer>
     </main>
   );
@@ -512,19 +519,11 @@ function FinalBanner(props: {
         <span className="eyebrow">It&apos;s set</span>
         <strong>{formatRange(start, end, tz)}</strong>
       </div>
-      <div className="row wrap">
-        <a className="primary" href={googleCalendarUrl(cal)} target="_blank" rel="noopener noreferrer">
-          Add to Google Calendar
-        </a>
-        <a className="secondary" href={icsUrl(id)}>
-          Apple / iPhone
-        </a>
-        <a className="secondary" href={outlookCalendarUrl(cal)} target="_blank" rel="noopener noreferrer">
-          Outlook
-        </a>
+      <div className="final-actions">
+        <AddToCalendar {...cal} compact />
         {isOwner && (
-          <button className="link" onClick={onClear}>
-            Change
+          <button className="link small" onClick={onClear}>
+            Change the time
           </button>
         )}
       </div>

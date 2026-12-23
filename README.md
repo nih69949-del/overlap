@@ -15,6 +15,14 @@ There are two kinds of events:
   Apple/iPhone, Outlook), an optional place and notes, a countdown, and a Going / Maybe / Can't go
   reply. If you type an exact day and time while in "Find a time", it offers to switch for you.
 
+On every event, **Add to calendar** is one big button that fits the device (Apple Calendar on
+iPhone/iPad/Mac, Google Calendar elsewhere), with Google, Apple, and Outlook one tap away. After
+someone replies Going, it reminds them to add it right there.
+
+Also on every page: a live counter in the bottom-right corner (real totals of people and events from
+the database), and **Privacy** and **Security** pages linked in the footer. Organizers can **Delete
+this event** at the bottom of their event page.
+
 For "Find a time" events:
 
 - **Create an event:** name it, click or drag across days on a calendar (or tap "Next week"), and pick

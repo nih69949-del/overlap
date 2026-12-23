@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import Link from "next/link";
 import Logo from "./Logo";
 import { browserTimeZone, eventSlots, formatMinute, localParts, shortTzName, SLOT_MINUTES } from "@/lib/time";
-import { googleCalendarUrl, icsUrl, outlookCalendarUrl } from "@/lib/calendar";
-import { clearMe, getMe, lastName, saveMe, type Me } from "@/lib/local";
+import AddToCalendar from "./AddToCalendar";
+import DeleteEventButton from "./DeleteEventButton";
+import { clearMe, getMe, getOwnerToken, lastName, saveMe, type Me } from "@/lib/local";
 import { LIMITS, type EventPayload, type Rsvp } from "@/lib/types";
 
 // The page for an event whose time is already set (like a work meeting).
@@ -54,6 +55,7 @@ export default function FixedEventClient({ initial, isNew }: { initial: EventPay
   const [error, setError] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
   const [copied, setCopied] = useState(false);
+  const ownerToken = useClientValue(() => getOwnerToken(event.id), null);
 
   useEffect(() => {
     const saved = getMe(event.id);
@@ -162,18 +164,7 @@ export default function FixedEventClient({ initial, isNew }: { initial: EventPay
         {event.notes && <p className="detail notes">{event.notes}</p>}
 
         <div className="add-cal">
-          <span className="add-cal-label">Add to your calendar</span>
-          <div className="add-cal-buttons">
-            <a className="cal-btn" href={googleCalendarUrl(cal)} target="_blank" rel="noopener noreferrer">
-              <span className="cal-dot google" aria-hidden /> Google
-            </a>
-            <a className="cal-btn" href={icsUrl(event.id)}>
-              <span className="cal-dot apple" aria-hidden /> Apple / iPhone
-            </a>
-            <a className="cal-btn" href={outlookCalendarUrl(cal)} target="_blank" rel="noopener noreferrer">
-              <span className="cal-dot outlook" aria-hidden /> Outlook
-            </a>
-          </div>
+          <AddToCalendar {...cal} />
         </div>
       </section>
 
@@ -227,6 +218,13 @@ export default function FixedEventClient({ initial, isNew }: { initial: EventPay
         )}
         {error && <p className="error">{error}</p>}
 
+        {me && (myRsvp === "yes" || myRsvp === "maybe") && !changing && !isPast && (
+          <div className="rsvp-nudge">
+            <strong>{myRsvp === "yes" ? "See you there!" : "Got it."} Add it to your calendar so you don&apos;t forget:</strong>
+            <AddToCalendar {...cal} compact />
+          </div>
+        )}
+
         {payload.responses.length > 0 && (
           <div className="rsvp-lists">
             {groups.map(
@@ -246,6 +244,12 @@ export default function FixedEventClient({ initial, isNew }: { initial: EventPay
 
       <footer className="foot muted small">
         <Link href="/">Make your own event</Link> · Free, no accounts
+        {ownerToken && (
+          <>
+            {" "}
+            · <DeleteEventButton id={event.id} ownerToken={ownerToken} />
+          </>
+        )}
       </footer>
     </main>
   );

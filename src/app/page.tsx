@@ -1,10 +1,12 @@
 import CreateForm from "@/components/CreateForm";
 import Logo from "@/components/Logo";
 
-export default function Home() {
+export default async function Home({ searchParams }: PageProps<"/">) {
+  const deleted = (await searchParams).deleted === "1";
   return (
     <main className="home">
       <section className="hero">
+        {deleted && <p className="notice-ok">Your event was deleted.</p>}
         <Logo />
         <h1>Find a time that works for everyone.</h1>
         <p className="lead">

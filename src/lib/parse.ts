@@ -72,13 +72,22 @@ function daysBetween(a: Date, b: Date) {
   return out;
 }
 // A month and day with no year: this year, or next year if it already passed.
-function monthDay(today: Date, month: number, day: number): Date | null {
+function monthDay(today: Date, month: number, day: number, year?: string): Date | null {
   if (day < 1 || day > 31) return null;
+  if (year) {
+    let y = +year;
+    if (y < 100) y += 2000;
+    const d = new Date(y, month, day);
+    return d.getMonth() === month ? d : null;
+  }
   let d = new Date(today.getFullYear(), month, day);
   if (d.getMonth() !== month) return null; // e.g. Feb 30
   if (d < today) d = new Date(today.getFullYear() + 1, month, day);
   return d;
 }
+
+// An optional year after a date: "Jan 5 2027", "Jan 5, 2027", "Jan 5th '27"
+const YEAR = "(?:,?\\s+(?:'(\\d{2})|(20\\d{2})))?";
 
 // ---------- time helpers ----------
 
@@ -195,12 +204,14 @@ export function parseTitle(input: string, now: Date = new Date()): Parsed {
 
   // "Dec 28 - Jan 2", "December 28 to 30", "dec 28-30"
   take(
-    new RegExp(`\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:-|–|to|through|thru|until)\\s*(?:${MONTH_RE}\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\b`, "i"),
+    new RegExp(`\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:-|–|to|through|thru|until)\\s*(?:${MONTH_RE}\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\b${YEAR}`, "i"),
     (m) => {
       const m1 = MONTHS[m[1].toLowerCase()];
       const m2 = m[3] ? MONTHS[m[3].toLowerCase()] : m1;
-      const a = monthDay(today, m1, +m[2]);
-      let b = monthDay(today, m2, +m[4]);
+      const year = m[5] ?? m[6];
+      let b = monthDay(today, m2, +m[4], year);
+      // The start is in the same year as the end, or the year before for "Dec 28 - Jan 2, 2027".
+      const a = year && b ? new Date(m1 > m2 ? b.getFullYear() - 1 : b.getFullYear(), m1, +m[2]) : monthDay(today, m1, +m[2]);
       if (!a || !b) return false;
       if (b < a) b = new Date(b.getFullYear() + 1, b.getMonth(), b.getDate());
       dates.push(...daysBetween(a, b));
@@ -219,24 +230,24 @@ export function parseTitle(input: string, now: Date = new Date()): Parsed {
   });
 
   // "Dec 28", "December 28th", "on dec. 5"
-  take(new RegExp(`\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, "i"), (m) => {
-    const d = monthDay(today, MONTHS[m[1].toLowerCase()], +m[2]);
+  take(new RegExp(`\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b${YEAR}`, "i"), (m) => {
+    const d = monthDay(today, MONTHS[m[1].toLowerCase()], +m[2], m[3] ?? m[4]);
     if (!d) return false;
     dates.push(d);
     return true;
   });
 
   // "28th of December"
-  take(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_RE}\\b`, "i"), (m) => {
-    const d = monthDay(today, MONTHS[m[2].toLowerCase()], +m[1]);
+  take(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_RE}\\b${YEAR}`, "i"), (m) => {
+    const d = monthDay(today, MONTHS[m[2].toLowerCase()], +m[1], m[3] ?? m[4]);
     if (!d) return false;
     dates.push(d);
     return true;
   });
 
   // "12/28", "1/5/27"
-  take(/\b(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\b/, (m) => {
-    const d = monthDay(today, +m[1] - 1, +m[2]);
+  take(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?\b/, (m) => {
+    const d = monthDay(today, +m[1] - 1, +m[2], m[3]);
     if (!d) return false;
     dates.push(d);
     return true;

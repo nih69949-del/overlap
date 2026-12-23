@@ -42,6 +42,8 @@ interface Store {
   listResponses(eventId: string): Promise<ResponseRow[]>;
   upsertResponse(r: ResponseRow): Promise<void>;
   deleteResponse(eventId: string, name: string): Promise<void>;
+  deleteEvent(id: string): Promise<void>;
+  stats(): Promise<{ events: number; people: number }>;
 }
 
 // ---------- Supabase ----------
@@ -80,6 +82,19 @@ class SupabaseStore implements Store {
   async deleteResponse(eventId: string, name: string) {
     const { error } = await this.db.from("responses").delete().eq("event_id", eventId).eq("name", name);
     if (error) throw error;
+  }
+  async deleteEvent(id: string) {
+    const { error } = await this.db.from("events").delete().eq("id", id); // responses go with it
+    if (error) throw error;
+  }
+  async stats() {
+    const [e, r] = await Promise.all([
+      this.db.from("events").select("id", { count: "exact", head: true }),
+      this.db.from("responses").select("event_id", { count: "exact", head: true }),
+    ]);
+    if (e.error) throw e.error;
+    if (r.error) throw r.error;
+    return { events: e.count ?? 0, people: r.count ?? 0 };
   }
 }
 
@@ -138,6 +153,19 @@ class FileStore implements Store {
     await this.change((d) => {
       d.responses[eventId] = (d.responses[eventId] ?? []).filter((x) => x.name !== name);
     });
+  }
+  async deleteEvent(id: string) {
+    await this.change((d) => {
+      delete d.events[id];
+      delete d.responses[id];
+    });
+  }
+  async stats() {
+    const d = await this.read();
+    return {
+      events: Object.keys(d.events).length,
+      people: Object.values(d.responses).reduce((n, list) => n + list.length, 0),
+    };
   }
 }
 
