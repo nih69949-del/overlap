@@ -1,36 +1,117 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Overlap
 
-## Getting Started
+Find a time that works for everyone. Someone makes an event, sends one link to the group chat,
+and everyone drags over the times they're free. Overlap shows the best time.
 
-First, run the development server:
+No accounts, no app to download, and it's free to run.
+
+## What it does
+
+- **Create an event:** name it, click or drag across days on a calendar (or tap "Next week"), and pick
+  a time window.
+- **Share one link.** On phones, "Copy link" opens the share sheet.
+- **Drag to mark free times:** drag a rectangle with a mouse or finger. Drag from a green box to erase.
+  It saves by itself.
+- **Group heat map:** darker means more people are free. Hover over or tap any time to see who's free
+  and who isn't. Tap a name to see only that person's times.
+- **Best times:** the top options listed, like "Thu 4–6 PM · Everyone is free", or "3 of 4 free ·
+  missing Sam".
+- **Time zones are automatic.** Everyone sees times in their own time zone.
+- **Lock in the final time** (only the person who made the event can), then add it to Google
+  Calendar or Apple/Outlook.
+- **Live updates:** new responses appear within a few seconds without refreshing.
+- **Link previews:** when the link is pasted into iMessage, Discord, or Slack, it shows a preview image
+  with the event name and how many people responded.
+- **Phone layout** with "Your times" and "Group" tabs.
+
+## How "no accounts" stays safe
+
+- The first time you save, your browser gets a secret key for your response. Only that browser can
+  change your times, so nobody can edit or delete someone else's. If someone types a name that's
+  already taken, they're asked to use a different one.
+- The organizer's browser gets its own secret key, and only that browser can pick the final time.
+- Only scrambled versions (hashes) of these keys are stored, never the keys themselves.
+- Event links are random 10-character codes, so they can't be guessed.
+- The database is locked. Only the website's server can read or write it, never a browser directly.
+- Event pages tell Google not to list them in search results.
+
+## Try it on your computer (no setup)
+
+You need [Node.js](https://nodejs.org) 20 or newer.
 
 ```bash
+cd overlap
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000>. Without Supabase set up, events are saved in a local file
+(`.data/db.json`), so you can try everything right away.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**To try it with your phone:** with your phone on the same Wi-Fi, run `npm run dev -- -H 0.0.0.0` and
+open `http://<your computer's IP>:3000` on the phone.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Put it online (free)
 
-## Learn More
+### 1. Supabase (the database)
 
-To learn more about Next.js, take a look at the following resources:
+1. Make a free project at [supabase.com](https://supabase.com).
+2. Go to **SQL Editor → New query**, paste everything in `supabase/schema.sql`, and press **Run**.
+3. Go to **Project Settings → API** and copy the **Project URL** and the **service_role** key.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 2. Vercel (hosting)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Push this folder to a GitHub repo.
+2. Import it at [vercel.com](https://vercel.com).
+3. Under **Settings → Environment Variables**, add:
+   - `SUPABASE_URL`: your Project URL
+   - `SUPABASE_SERVICE_ROLE_KEY`: your service_role key (keep it secret)
+   - `NEXT_PUBLIC_SITE_URL`: your site's address, like `https://overlap.vercel.app`
+4. Deploy.
 
-## Deploy on Vercel
+### 3. A real domain (optional, about $10–15 a year)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+A short domain makes the link look trustworthy in group chats. Buy one, add it in Vercel under
+**Settings → Domains**, and update `NEXT_PUBLIC_SITE_URL`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## How far the free plans go
+
+Each event and its responses are tiny (a few kilobytes of text, no photos), so Supabase's free
+500 MB database holds a very large number of events. The main things to watch:
+
+- **Supabase pauses free projects after a week with no activity.** Once people use the site
+  regularly, this won't happen.
+- **Old events pile up.** `schema.sql` has an optional clean-up job that deletes events 60 days after
+  their last date.
+- If it gets very popular, add rate limiting (for example, Vercel's firewall rules) so bots can't spam
+  new events.
+
+## Getting your first users
+
+1. Use it yourself for your next group project, club meeting, or hangout.
+2. Share it in your school's group chats and Discord servers.
+3. Post it in student and club communities on Reddit.
+
+Every event gets seen by everyone in that group, so each use spreads it.
+
+## Ideas for next
+
+- Connect Google Calendar to fill in your busy times automatically
+- "If needed" times (yellow), for slots that work but aren't ideal
+- Repeating weekly events (like "every Tuesday") instead of specific dates
+- Email or text the group when the final time is picked
+- Dark mode
+
+## Code map
+
+| File | What it does |
+| --- | --- |
+| `src/app/page.tsx`, `src/components/CreateForm.tsx` | Home page and create-event form |
+| `src/components/DatePicker.tsx` | Click-and-drag calendar |
+| `src/app/e/[id]/page.tsx`, `src/components/EventClient.tsx` | The event page |
+| `src/components/AvailabilityGrid.tsx` | Drag-to-select grid and group heat map |
+| `src/lib/time.ts` | Time zones, time slots, and finding the best times |
+| `src/lib/store.ts` | Saving to Supabase, or a local file when testing |
+| `src/app/api/...` | Create events, save responses, pick the final time, calendar file |
+| `src/app/e/[id]/opengraph-image.tsx` | Link preview image for group chats |
+| `supabase/schema.sql` | Database tables |
