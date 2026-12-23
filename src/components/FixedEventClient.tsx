@@ -146,7 +146,7 @@ export default function FixedEventClient({ initial, isNew }: { initial: EventPay
             <span className="when-time">
               {when.time} {viewerTz && <span className="muted">({shortTzName(tz)})</span>}
             </span>
-            {nowMs > 0 && !isPast && <span className="muted small">{countdown(start - nowMs)}</span>}
+            {nowMs > 0 && !isPast && <span className="muted small">{countdown(start, nowMs, tz)}</span>}
           </div>
         </div>
         {organizerWhen && (
@@ -267,14 +267,20 @@ function describe(start: number, end: number, tz: string) {
   };
 }
 
-function countdown(ms: number): string {
-  const min = Math.round(ms / 60000);
-  if (min < 1) return "Starting now";
+// "Starts in 20 min", "Today", "Tomorrow", "In 3 days": by calendar day in
+// the viewer's time zone, so tomorrow afternoon never reads as "In 2 days".
+function countdown(start: number, now: number, tz: string): string {
+  const min = Math.round((start - now) / 60000);
+  if (min < 1) return "Happening now";
   if (min < 60) return `Starts in ${min} min`;
-  const h = Math.round(min / 60);
-  if (h < 24) return `Starts in ${h} hour${h === 1 ? "" : "s"}`;
-  const days = Math.round(h / 24);
-  return days === 1 ? "Tomorrow" : `In ${days} days`;
+  const dayNum = (ms: number) => Date.parse(localParts(ms, tz).date + "T00:00:00Z") / 86400000;
+  const days = dayNum(start) - dayNum(now);
+  if (days === 0) {
+    const h = Math.round(min / 60);
+    return `Today · starts in ${h} hour${h === 1 ? "" : "s"}`;
+  }
+  if (days === 1) return "Tomorrow";
+  return `In ${days} days`;
 }
 
 // Video-call links become clickable; everything else stays plain text.
