@@ -9,6 +9,9 @@ No accounts, no app to download, and it's free to run.
 
 - **Create an event:** name it, click or drag across days on a calendar (or tap "Next week"), and pick
   a time window.
+- **Smart names:** type when as part of the name, like "Bio meeting Friday 3-5pm", "Study group next
+  week", "DECA practice dec 28-30 after school", or "Soccer fridays". It picks those days and times
+  for you and names the event just "Bio meeting". This runs in the browser, so there's no AI cost.
 - **Share one link.** On phones, "Copy link" opens the share sheet.
 - **Drag to mark free times:** drag a rectangle with a mouse or finger. Drag from a green box to erase.
   It saves by itself.
@@ -111,6 +114,7 @@ Every event gets seen by everyone in that group, so each use spreads it.
 | `src/app/e/[id]/page.tsx`, `src/components/EventClient.tsx` | The event page |
 | `src/components/AvailabilityGrid.tsx` | Drag-to-select grid and group heat map |
 | `src/lib/time.ts` | Time zones, time slots, and finding the best times |
+| `src/lib/parse.ts` | Reads dates and times out of the event name |
 | `src/lib/store.ts` | Saving to Supabase, or a local file when testing |
 | `src/app/api/...` | Create events, save responses, pick the final time, calendar file |
 | `src/app/e/[id]/opengraph-image.tsx` | Link preview image for group chats |

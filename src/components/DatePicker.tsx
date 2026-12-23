@@ -17,16 +17,28 @@ export default function DatePicker({
   selected,
   onChange,
   max,
+  focusDate,
 }: {
   selected: string[];
   onChange: (dates: string[]) => void;
   max: number;
+  focusDate?: string; // show this date's month when it changes
 }) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const todayStr = toDateStr(today);
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const drag = useRef<{ adding: boolean; touched: Set<string> } | null>(null);
+
+  // Jump to the month of a date picked from the event name.
+  const [lastFocus, setLastFocus] = useState(focusDate);
+  if (focusDate !== lastFocus) {
+    setLastFocus(focusDate);
+    if (focusDate) {
+      const [y, m] = focusDate.split("-").map(Number);
+      setMonth(new Date(y, m - 1, 1));
+    }
+  }
 
   const selectedSet = new Set(selected);
 

@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import DatePicker, { toDateStr } from "./DatePicker";
-import { browserTimeZone, formatMinute, shortTzName } from "@/lib/time";
+import { browserTimeZone, formatDay, formatMinute, shortTzName } from "@/lib/time";
+import { parseTitle } from "@/lib/parse";
 import { LIMITS } from "@/lib/types";
 import { saveOwnerToken } from "@/lib/local";
 
-const HOURS = Array.from({ length: 25 }, (_, h) => h * 60);
+// Every half hour from midnight to midnight.
+const TIMES = Array.from({ length: 49 }, (_, i) => i * 30);
 
 function nextDays(count: number, weekdaysOnly: boolean): string[] {
   const out: string[] = [];
@@ -51,6 +53,33 @@ export default function CreateForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const lastAutoDates = useRef("");
+  const lastAutoTime = useRef("");
+  const parsed = useMemo(() => parseTitle(title), [title]);
+
+  // When the name mentions a date or time ("Bio meeting Friday 3-5pm"), pick
+  // it on the calendar and time boxes. It only changes them when that part of
+  // the name changes, so clicking the calendar yourself still sticks.
+  function onTitleChange(value: string) {
+    setTitle(value);
+    const p = parseTitle(value);
+    // Dates and times are tracked separately, so adding "in the morning"
+    // doesn't undo days you clicked yourself.
+    const datesKey = p.dates.join(",");
+    if (datesKey !== lastAutoDates.current) {
+      lastAutoDates.current = datesKey;
+      if (p.dates.length) setDates(p.dates);
+    }
+    const timeKey = `${p.startMinute}-${p.endMinute}`;
+    if (timeKey !== lastAutoTime.current) {
+      lastAutoTime.current = timeKey;
+      if (p.startMinute != null && p.endMinute != null) {
+        setStart(p.startMinute);
+        setEnd(p.endMinute);
+      }
+    }
+  }
+
   const timezone = tzChoice ?? (detectedTz || "UTC");
   const allZones = useMemo(() => {
     try {
@@ -71,7 +100,7 @@ export default function CreateForm() {
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, dates, startMinute: start, endMinute: end, timezone }),
+        body: JSON.stringify({ title: parsed.title, dates, startMinute: start, endMinute: end, timezone }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Something went wrong.");
@@ -86,21 +115,25 @@ export default function CreateForm() {
   return (
     <form className="card create" onSubmit={submit}>
       <label className="field">
-        <span>What are you planning?</span>
+        <span>
+          What are you planning? <em className="muted">Add when, and we&apos;ll fill it in</em>
+        </span>
         <input
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          maxLength={LIMITS.titleLength}
-          placeholder="Bio project meeting"
+          onChange={(e) => onTitleChange(e.target.value)}
+          maxLength={LIMITS.titleLength + 40}
+          placeholder="Bio meeting Friday 3-5pm"
           autoComplete="off"
+          autoFocus
         />
+        <SmartHint parsed={parsed} typed={title} />
       </label>
 
       <div className="field">
         <span>
           Which days might work? <em className="muted">Click or drag across days</em>
         </span>
-        <DatePicker selected={dates} onChange={setDates} max={LIMITS.maxDates} />
+        <DatePicker selected={dates} onChange={setDates} max={LIMITS.maxDates} focusDate={parsed.dates[0]} />
         <div className="chips">
           <button type="button" className="chip" onClick={() => setDates(nextDays(7, false))}>
             Next 7 days
@@ -123,7 +156,7 @@ export default function CreateForm() {
         <span>What times of day?</span>
         <div className="row">
           <select value={start} onChange={(e) => setStart(Number(e.target.value))} aria-label="No earlier than">
-            {HOURS.slice(0, 24).map((m) => (
+            {TIMES.slice(0, 48).map((m) => (
               <option key={m} value={m}>
                 {formatMinute(m)}
               </option>
@@ -131,7 +164,7 @@ export default function CreateForm() {
           </select>
           <span className="muted">to</span>
           <select value={end} onChange={(e) => setEnd(Number(e.target.value))} aria-label="No later than">
-            {HOURS.slice(1).map((m) => (
+            {TIMES.slice(1).map((m) => (
               <option key={m} value={m}>
                 {m === 24 * 60 ? "Midnight" : formatMinute(m)}
               </option>
@@ -158,5 +191,34 @@ export default function CreateForm() {
         {busy ? "Creating…" : "Create event and get a link"}
       </button>
     </form>
+  );
+}
+
+// Shows what was understood from the name, e.g.
+// "Picked Fri, Dec 25 · 3 PM–5 PM. It'll be called "Bio meeting"."
+function SmartHint({ parsed, typed }: { parsed: ReturnType<typeof parseTitle>; typed: string }) {
+  const hasDates = parsed.dates.length > 0;
+  const hasTime = parsed.startMinute != null && parsed.endMinute != null;
+  if (!hasDates && !hasTime) return null;
+  const when = [
+    hasDates &&
+      (parsed.dates.length <= 3
+        ? parsed.dates.map((d) => formatDay(d)).join(", ")
+        : `${parsed.dates.length} days, ${formatDay(parsed.dates[0])} – ${formatDay(parsed.dates[parsed.dates.length - 1])}`),
+    hasTime && `${formatMinute(parsed.startMinute!)}–${parsed.endMinute === 1440 ? "Midnight" : formatMinute(parsed.endMinute!)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const renamed = parsed.title !== typed.trim();
+  return (
+    <p className="smart-hint" aria-live="polite">
+      ✨ Picked <strong>{when}</strong>
+      {renamed && (
+        <>
+          . It&apos;ll be called <strong>&ldquo;{parsed.title}&rdquo;</strong>
+        </>
+      )}
+      .
+    </p>
   );
 }
