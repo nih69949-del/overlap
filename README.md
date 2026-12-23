@@ -23,6 +23,17 @@ Also on every page: a live counter in the bottom-right corner (real totals of pe
 the database), and **Privacy** and **Security** pages linked in the footer. Organizers can **Delete
 this event** at the bottom of their event page.
 
+More helpers:
+
+- **Your events:** events you make or reply to are listed on the home page, saved only on that
+  device. Tap ☆ Save on any event to add it, or × to remove it from the list.
+- **Remembers your calendar:** after you pick Google, Apple, or Outlook once, the big button says
+  "Add to my Google Calendar" (etc.) everywhere. It's saved on your device and easy to change.
+- **Fixes typos in dates:** "firday", "tommorow", "wensday", "nxt wknd" all work, and it tells you
+  what it fixed. Normal words like "match" or "Monty" are never changed.
+- **Suggest a feature:** a tab at the top where visitors send ideas. Read them in Supabase
+  (Table Editor → suggestions).
+
 For "Find a time" events:
 
 - **Create an event:** name it, click or drag across days on a calendar (or tap "Next week"), and pick

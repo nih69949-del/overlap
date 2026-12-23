@@ -1,5 +1,6 @@
 import CreateForm from "@/components/CreateForm";
 import Logo from "@/components/Logo";
+import MyEvents from "@/components/MyEvents";
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const deleted = (await searchParams).deleted === "1";
@@ -25,6 +26,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             <strong>See</strong> when the most people are free
           </li>
         </ol>
+        <MyEvents />
       </section>
       <CreateForm />
     </main>

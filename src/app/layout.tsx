@@ -27,9 +27,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
       <body>
+        <nav className="topnav" aria-label="Site">
+          <Link href="/#my-events">Your events</Link>
+          <Link href="/suggest" className="suggest-link">
+            💡 Suggest a feature
+          </Link>
+        </nav>
         {children}
         <footer className="site-footer">
-          <Link href="/privacy">Privacy</Link> · <Link href="/security">Security</Link>
+          <Link href="/privacy">Privacy</Link> · <Link href="/security">Security</Link> ·{" "}
+          <Link href="/suggest">Suggest a feature</Link>
         </footer>
         <UsageBadge />
       </body>

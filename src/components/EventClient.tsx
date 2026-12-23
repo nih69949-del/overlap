@@ -9,15 +9,17 @@ import {
   browserTimeZone,
   buildGrid,
   eventSlots,
+  formatDay,
   formatRange,
   shortTzName,
   SLOT_MINUTES,
   type Block,
 } from "@/lib/time";
-import { clearMe, getMe, getOwnerToken, lastName, saveMe, type Me } from "@/lib/local";
+import { clearMe, getMe, getOwnerToken, lastName, saveMe, saveMyEvent, type Me } from "@/lib/local";
 import { LIMITS, type EventPayload, type PublicResponse } from "@/lib/types";
 import AddToCalendar from "./AddToCalendar";
 import DeleteEventButton from "./DeleteEventButton";
+import SaveToggle from "./SaveToggle";
 
 const POLL_MS = 5000;
 const SAVE_DELAY_MS = 600;
@@ -54,6 +56,10 @@ export default function EventClient({ initial, isNew }: { initial: EventPayload;
   const dirty = useRef(false);
 
   const slots = useMemo(() => eventSlots(event), [event]);
+  const pollWhen =
+    event.dates.length === 1
+      ? formatDay(event.dates[0])
+      : `${formatDay(event.dates[0])} – ${formatDay(event.dates[event.dates.length - 1])}`;
   const grid = useMemo(() => buildGrid(slots, viewerTz), [slots, viewerTz]);
 
   // Load what this browser remembers: your name/token and organizer status.
@@ -106,6 +112,7 @@ export default function EventClient({ initial, isNew }: { initial: EventPayload;
         if (!res.ok) throw new Error(json.error || "Couldn't save.");
         const next = { name: json.name, token: json.token ?? who?.token };
         saveMe(event.id, next);
+        saveMyEvent({ id: event.id, title: event.title, kind: "poll", role: "guest", when: pollWhen });
         setMe(next);
         setSaveState("saved");
         dirty.current = false;
@@ -117,7 +124,7 @@ export default function EventClient({ initial, isNew }: { initial: EventPayload;
         return false;
       }
     },
-    [event.id, refresh],
+    [event.id, event.title, pollWhen, refresh],
   );
 
   // Save a moment after you stop dragging, so quick edits become one save.
@@ -231,7 +238,10 @@ export default function EventClient({ initial, isNew }: { initial: EventPayload;
   return (
     <main className="event">
       <header className="event-head">
-        <Logo small />
+        <div className="head-row">
+          <Logo small />
+          <SaveToggle event={{ id: event.id, title: event.title, kind: "poll", when: pollWhen }} />
+        </div>
         <h1>{event.title}</h1>
         <p className="muted">
           {responses.length === 0

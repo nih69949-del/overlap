@@ -6,7 +6,11 @@ import DatePicker, { toDateStr } from "./DatePicker";
 import { browserTimeZone, formatDay, formatMinute, shortTzName } from "@/lib/time";
 import { parseTitle, type Parsed } from "@/lib/parse";
 import { LIMITS, type EventKind } from "@/lib/types";
-import { saveOwnerToken } from "@/lib/local";
+import { saveMyEvent, saveOwnerToken } from "@/lib/local";
+
+// Example names that show off reading dates from what you type.
+const POLL_EXAMPLES = ["Study group next week", "Club meeting Mon-Thu after school", "Movie night this weekend"];
+const FIXED_EXAMPLES = ["Team meeting Thursday 3pm", "Dentist Friday 10am", "Practice tomorrow 4-6pm"];
 
 // Every half hour from midnight to midnight.
 const TIMES = Array.from({ length: 49 }, (_, i) => i * 30);
@@ -141,6 +145,18 @@ export default function CreateForm() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Something went wrong.");
       saveOwnerToken(json.id, json.ownerToken);
+      saveMyEvent({
+        id: json.id,
+        title: parsed.title,
+        kind,
+        role: "organizer",
+        when:
+          kind === "fixed"
+            ? `${formatDay(dates[0])} · ${formatMinute(start)}`
+            : dates.length === 1
+              ? formatDay(dates[0])
+              : `${formatDay(dates[0])} – ${formatDay(dates[dates.length - 1])}`,
+      });
       router.push(`/e/${json.id}?new=1`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -190,6 +206,16 @@ export default function CreateForm() {
           autoFocus
         />
         <SmartHint parsed={parsed} typed={title} kind={kind} />
+        {!title && (
+          <div className="examples">
+            <span className="muted small">Try:</span>
+            {(kind === "fixed" ? FIXED_EXAMPLES : POLL_EXAMPLES).map((ex) => (
+              <button type="button" key={ex} className="chip example" onClick={() => onTitleChange(ex)}>
+                {ex}
+              </button>
+            ))}
+          </div>
+        )}
         {looksDecided && (
           <button type="button" className="suggest" onClick={() => switchKind("fixed")}>
             Already know the time? <strong>Make it a set-time event →</strong>
@@ -298,6 +324,10 @@ function SmartHint({ parsed, typed, kind }: { parsed: Parsed; typed: string; kin
   const days = kind === "fixed" ? parsed.dates.slice(0, 1) : parsed.dates;
   const t = kind === "fixed" ? fixedTimes(parsed) : parsed.startMinute != null ? { start: parsed.startMinute, end: parsed.endMinute! } : null;
   if (days.length === 0 && !t) return null;
+  const fixNote =
+    parsed.fixes.length > 0
+      ? ` Fixed spelling: ${parsed.fixes.map((f) => `“${f.from}” → ${f.to}`).join(", ")}.`
+      : "";
   const when = [
     days.length > 0 &&
       (days.length <= 3
@@ -316,7 +346,7 @@ function SmartHint({ parsed, typed, kind }: { parsed: Parsed; typed: string; kin
           . It&apos;ll be called <strong>&ldquo;{parsed.title}&rdquo;</strong>
         </>
       )}
-      .
+      .{fixNote && <span className="fix-note">{fixNote}</span>}
     </p>
   );
 }

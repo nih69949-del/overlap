@@ -2,10 +2,14 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { googleCalendarUrl, icsUrl, outlookCalendarUrl } from "@/lib/calendar";
+import { getCalChoice, setCalChoice, subscribeLocal, type CalChoice } from "@/lib/local";
 
-// One big "Add to calendar" button that fits the device: Apple Calendar on
-// iPhones, iPads and Macs, Google Calendar everywhere else. The other
-// calendars are one tap away underneath.
+// "Add to calendar" that remembers which calendar you use.
+// - First time: one big button guessed from the device (Apple on iPhone/iPad/Mac,
+//   Google elsewhere), with the others underneath.
+// - Once you pick one, it's saved on this device, and the big button becomes
+//   "Add to my Google Calendar" (or Apple / Outlook) everywhere on the site.
+// Your choice never leaves your device.
 
 type Props = {
   id: string;
@@ -15,65 +19,93 @@ type Props = {
   location?: string | null;
   notes?: string | null;
   pageUrl: string;
-  compact?: boolean; // smaller version for the banner on poll pages
+  compact?: boolean;
 };
 
-type Platform = "apple" | "other" | "";
+const NAMES: Record<CalChoice, string> = { apple: "Apple", google: "Google", outlook: "Outlook" };
 
-function detectPlatform(): Platform {
-  const ua = navigator.userAgent;
-  // iPadOS reports itself as a Mac, so Mac + touch also counts as Apple.
-  return /iPhone|iPad|iPod|Macintosh|Mac OS X/.test(ua) ? "apple" : "other";
+function guess(): CalChoice {
+  return /iPhone|iPad|iPod|Macintosh|Mac OS X/.test(navigator.userAgent) ? "apple" : "google";
 }
 
 export default function AddToCalendar(props: Props) {
   const { id, compact } = props;
-  const platform = useSyncExternalStore<Platform>(() => () => {}, detectPlatform, () => "");
-  const [added, setAdded] = useState(false);
+  const saved = useSyncExternalStore(subscribeLocal, getCalChoice, () => null);
+  const guessed = useSyncExternalStore<CalChoice | null>(() => () => {}, guess, () => null);
+  const [opened, setOpened] = useState<CalChoice | null>(null);
+  const [picking, setPicking] = useState(false);
 
-  const google = googleCalendarUrl(props);
-  const outlook = outlookCalendarUrl(props);
-  const ics = icsUrl(id);
+  const links: Record<CalChoice, { href: string; newTab: boolean }> = {
+    google: { href: googleCalendarUrl(props), newTab: true },
+    apple: { href: icsUrl(id), newTab: false },
+    outlook: { href: outlookCalendarUrl(props), newTab: true },
+  };
 
-  const primary =
-    platform === "apple"
-      ? { href: ics, label: "Add to Apple Calendar", newTab: false, dot: "apple" }
-      : { href: google, label: "Add to Google Calendar", newTab: true, dot: "google" };
+  const main = saved ?? guessed;
+  if (!main) return <div className={"atc" + (compact ? " compact" : "")} />;
 
-  const others = [
-    { href: google, label: "Google", newTab: true, show: platform !== "other" },
-    { href: ics, label: "Apple", newTab: false, show: platform !== "apple" },
-    { href: outlook, label: "Outlook", newTab: true, show: true },
-    { href: ics, label: "Other (.ics file)", newTab: false, show: platform === "apple" },
-  ].filter((o) => o.show);
+  const open = (c: CalChoice) => {
+    setCalChoice(c); // remember it for next time
+    setOpened(c);
+    setPicking(false);
+  };
+
+  const others = (["google", "apple", "outlook"] as CalChoice[]).filter((c) => c !== main);
 
   return (
     <div className={"atc" + (compact ? " compact" : "")}>
       <a
         className="atc-primary"
-        href={primary.href}
-        target={primary.newTab ? "_blank" : undefined}
-        rel={primary.newTab ? "noopener noreferrer" : undefined}
-        onClick={() => setAdded(true)}
+        href={links[main].href}
+        target={links[main].newTab ? "_blank" : undefined}
+        rel={links[main].newTab ? "noopener noreferrer" : undefined}
+        onClick={() => open(main)}
       >
         <CalendarGlyph />
-        {primary.label}
+        {saved ? `Add to my ${NAMES[main]} Calendar` : `Add to ${NAMES[main]} Calendar`}
       </a>
-      {added && <p className="atc-note">Didn&apos;t open? Try one of the other options below.</p>}
-      <div className="atc-others">
-        <span>Or:</span>
-        {others.map((o) => (
-          <a
-            key={o.label}
-            href={o.href}
-            target={o.newTab ? "_blank" : undefined}
-            rel={o.newTab ? "noopener noreferrer" : undefined}
-            onClick={() => setAdded(true)}
-          >
-            {o.label}
-          </a>
-        ))}
-      </div>
+
+      {opened && (
+        <p className="atc-note">
+          Opened {NAMES[opened]} Calendar. Didn&apos;t work? Pick a different calendar below.
+        </p>
+      )}
+
+      {saved && !picking ? (
+        <div className="atc-others">
+          <span>Your calendar is saved on this device.</span>
+          <button type="button" className="link" onClick={() => setPicking(true)}>
+            Use a different one
+          </button>
+        </div>
+      ) : (
+        <div className="atc-others">
+          <span>{saved ? "Switch to:" : "Or:"}</span>
+          {others.map((c) => (
+            <a
+              key={c}
+              href={links[c].href}
+              target={links[c].newTab ? "_blank" : undefined}
+              rel={links[c].newTab ? "noopener noreferrer" : undefined}
+              onClick={() => open(c)}
+            >
+              {NAMES[c]}
+            </a>
+          ))}
+          {saved && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                setCalChoice(null);
+                setPicking(false);
+              }}
+            >
+              Forget my choice
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

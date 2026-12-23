@@ -9,6 +9,7 @@ export type Parsed = {
   endMinute: number | null;
   // "range" = "3-5pm", "single" = "at 3pm", "part" = "after school", null = none
   timeKind: "range" | "single" | "part" | null;
+  fixes: { from: string; to: string }[]; // spelling we corrected, e.g. "firday" → "Friday"
 };
 
 const MAX_DATES = 31;
@@ -104,11 +105,81 @@ function toMinutes(h: number, m: number, meridiem: string | undefined): number |
 const floor30 = (m: number) => Math.floor(m / 30) * 30;
 const ceil30 = (m: number) => Math.ceil(m / 30) * 30;
 
+// ---------- spelling ----------
+
+// Common shortcuts and misspellings people type for dates.
+const ALIASES: Record<string, string> = {
+  tmrw: "tomorrow", tmr: "tomorrow", tmmrw: "tomorrow", "2morrow": "tomorrow", tomoro: "tomorrow", tomorow: "tomorrow",
+  tonite: "tonight", "2nite": "tonight", tday: "today", tdy: "today",
+  nxt: "next", wknd: "weekend", wkend: "weekend", wk: "week",
+  weds: "wednesday", wendsday: "wednesday", wednsday: "wednesday", wensday: "wednesday",
+  thurs: "thursday", thrus: "thursday", fri: "friday", frid: "friday",
+  aftrnoon: "afternoon", arvo: "afternoon", mornin: "morning", eve: "evening",
+};
+
+// Words we'll fix when they're one or two letters off. Short words (and
+// months like "march" or "may") are left alone so "soccer match" stays a match.
+const FUZZY_TARGETS = [
+  "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+  "today", "tonight", "tomorrow", "weekend", "morning", "afternoon", "evening",
+  "january", "february", "august", "september", "october", "november", "december",
+];
+const KNOWN = new Set([...FUZZY_TARGETS, "next", "this", "week", "march", "april", "may", "june", "july"]);
+
+// Edit distance that counts swapped neighbors ("firday") as one mistake.
+function distance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+function correctWord(word: string): string | null {
+  const w = word.toLowerCase();
+  if (KNOWN.has(w)) return null;
+  if (ALIASES[w]) return ALIASES[w];
+  const plural = w.endsWith("s") && KNOWN.has(w.slice(0, -1));
+  if (plural || w.length < 5) return null;
+  let best: string | null = null;
+  let bestD = Infinity;
+  for (const t of FUZZY_TARGETS) {
+    if (t[0] !== w[0]) continue; // first letter must match
+    const allowed = t.length >= 7 ? 2 : 1;
+    const dd = distance(w, t);
+    if (dd <= allowed && dd < bestD) {
+      best = t;
+      bestD = dd;
+    }
+  }
+  return best;
+}
+
+// Fixes date words before reading them. Returns the fixed text and a list of fixes.
+function fixSpelling(input: string): { text: string; fixes: { from: string; to: string }[] } {
+  const fixes: { from: string; to: string }[] = [];
+  const text = input.replace(/[A-Za-z0-9]+/g, (word) => {
+    const to = correctWord(word);
+    if (!to) return word;
+    // "fri", "weds", "thurs" etc. are fine as they are; only report real fixes.
+    const silent = ["fri", "weds", "thurs", "tmrw", "tmr", "wk"].includes(word.toLowerCase());
+    if (!silent) fixes.push({ from: word, to: to[0].toUpperCase() + to.slice(1) });
+    return to;
+  });
+  return { text, fixes };
+}
+
 // ---------- the parser ----------
 
 export function parseTitle(input: string, now: Date = new Date()): Parsed {
   const today = startOfDay(now);
-  let text = ` ${input} `;
+  const spelled = fixSpelling(input);
+  let text = ` ${spelled.text} `;
   const dates: Date[] = [];
   let startMinute: number | null = null;
   let endMinute: number | null = null;
@@ -303,9 +374,22 @@ export function parseTitle(input: string, now: Date = new Date()): Parsed {
   }
 
   // --- Clean up the name ---
-  const title = tidy(text) || input.trim();
+  // Keep the person's own spelling in the name; only date words were fixed (and removed).
+  const title = tidy(restoreCase(text, input)) || input.trim();
   const unique = [...new Set(dates.filter((d) => d >= today).map(ymd))].sort().slice(0, MAX_DATES);
-  return { title, dates: unique, startMinute, endMinute, timeKind };
+    const usedFixes = spelled.fixes.filter((f) => !new RegExp(`\\b${f.to}\\b`, "i").test(title));
+  return { title, dates: unique, startMinute, endMinute, timeKind, fixes: usedFixes };
+}
+
+// Puts back the person's original spelling for any fixed word that stayed in the name.
+function restoreCase(text: string, original: string): string {
+  const orig = original.match(/[A-Za-z0-9]+/g) ?? [];
+  const seen = new Set(orig.map((w) => w.toLowerCase()));
+  return text.replace(/[A-Za-z0-9]+/g, (w) => {
+    if (seen.has(w.toLowerCase())) return orig.find((o) => o.toLowerCase() === w.toLowerCase()) ?? w;
+    const back = orig.find((o) => correctWord(o) === w.toLowerCase());
+    return back ?? w;
+  });
 }
 
 // Removes leftover joining words ("on", "at", "this", commas…) at the ends

@@ -22,8 +22,12 @@ export default function UsageBadge() {
   return (
     <div className="usage" aria-label={`${stats.people} people have used Overlap for ${stats.events} events`}>
       <span className="usage-dot" aria-hidden />
-      <strong>{fmt(stats.people)}</strong> {stats.people === 1 ? "person" : "people"} ·{" "}
-      <strong>{fmt(stats.events)}</strong> {stats.events === 1 ? "event" : "events"}
+      {stats.people > 0 && (
+        <>
+          <strong>{fmt(stats.people)}</strong> {stats.people === 1 ? "person" : "people"} ·{" "}
+        </>
+      )}
+      <strong>{fmt(stats.events)}</strong> {stats.events === 1 ? "event" : "events"} made
     </div>
   );
 }

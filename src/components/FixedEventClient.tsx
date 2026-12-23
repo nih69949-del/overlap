@@ -6,7 +6,8 @@ import Logo from "./Logo";
 import { browserTimeZone, eventSlots, formatMinute, localParts, shortTzName, SLOT_MINUTES } from "@/lib/time";
 import AddToCalendar from "./AddToCalendar";
 import DeleteEventButton from "./DeleteEventButton";
-import { clearMe, getMe, getOwnerToken, lastName, saveMe, type Me } from "@/lib/local";
+import SaveToggle from "./SaveToggle";
+import { clearMe, getMe, getOwnerToken, lastName, saveMe, saveMyEvent, type Me } from "@/lib/local";
 import { LIMITS, type EventPayload, type Rsvp } from "@/lib/types";
 
 // The page for an event whose time is already set (like a work meeting).
@@ -99,6 +100,7 @@ export default function FixedEventClient({ initial, isNew }: { initial: EventPay
       if (!res.ok) throw new Error(json.error || "Couldn't save.");
       const next = { name: json.name, token: json.token ?? me?.token };
       saveMe(event.id, next);
+      saveMyEvent({ id: event.id, title: event.title, kind: "fixed", role: "guest", when: savedWhen });
       setMe(next);
       setChanging(false);
       await refresh();
@@ -121,6 +123,7 @@ export default function FixedEventClient({ initial, isNew }: { initial: EventPay
   }
 
   const when = describe(start, end, tz);
+  const savedWhen = `${when.dayShort} · ${when.time.split(" – ")[0]}`;
   const organizerWhen = tz !== event.timezone ? describe(start, end, event.timezone) : null;
   const myRsvp = me ? payload.responses.find((r) => r.name === me.name)?.rsvp ?? null : null;
   const groups = (["yes", "maybe", "no"] as Rsvp[]).map((k) => ({
@@ -132,7 +135,10 @@ export default function FixedEventClient({ initial, isNew }: { initial: EventPay
   return (
     <main className="event fixed">
       <header className="event-head">
-        <Logo small />
+        <div className="head-row">
+          <Logo small />
+          <SaveToggle event={{ id: event.id, title: event.title, kind: "fixed", when: savedWhen }} />
+        </div>
       </header>
 
       <section className="card invite">

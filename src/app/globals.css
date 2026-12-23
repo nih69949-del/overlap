@@ -309,8 +309,56 @@ body { padding-bottom: 56px; } /* room so the counter never covers the last butt
 
 .notice-ok { background: var(--free-soft); color: #166534; border-radius: 10px; padding: 10px 12px; font-size: 0.95rem; }
 
-/* On phones the counter sits at the very bottom instead of floating over buttons. */
-@media (max-width: 640px) {
-  .usage { position: static; margin: 0 auto 18px; width: fit-content; box-shadow: none; }
+/* Where there isn't room beside the content, the counter sits at the
+   bottom-right of the page instead of floating over buttons. */
+@media (max-width: 1499px) {
+  .usage { position: static; margin: 0 18px 18px auto; width: fit-content; box-shadow: none; }
   body { padding-bottom: 0; }
 }
+@media (max-width: 640px) {
+  .usage { margin: 0 auto 18px; }
+}
+
+/* ---------- Top tabs ---------- */
+.topnav { position: absolute; top: 14px; right: 18px; display: flex; gap: 6px; z-index: 10; }
+.topnav a {
+  font-size: 0.85rem; font-weight: 600; color: var(--muted); text-decoration: none;
+  padding: 7px 12px; border-radius: 999px;
+}
+.topnav a:hover { background: #eef0f4; color: var(--text); }
+.topnav .suggest-link { background: var(--brand-soft); color: var(--brand); }
+.topnav .suggest-link:hover { background: #e0e7ff; color: var(--brand-dark); }
+@media (max-width: 640px) {
+  .topnav { position: static; justify-content: flex-end; padding: 10px 12px 0; }
+}
+
+/* ---------- Your events ---------- */
+.my-events { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.my-events-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.my-events h2 { font-size: 1.1rem; }
+.my-events ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.my-events li { display: flex; align-items: center; gap: 8px; }
+.my-event {
+  flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; text-decoration: none; color: var(--text);
+  background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+}
+.my-event:hover { border-color: var(--brand); }
+.my-event-text { display: flex; flex-direction: column; min-width: 0; }
+.my-event-text strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kind-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--brand); }
+.kind-dot.fixed { background: #ef4444; }
+.icon-button.remove { color: var(--muted); }
+.icon-button.remove:hover { color: var(--danger); border-color: var(--danger); }
+.head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 220px; }
+@media (max-width: 640px) { .head-row { padding-right: 0; } }
+.save-toggle {
+  border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px;
+  font-size: 0.85rem; font-weight: 600; color: var(--muted);
+}
+.save-toggle.on { border-color: #f59e0b; background: #fffbeb; color: #b45309; }
+
+/* ---------- Examples, fixes, suggestions ---------- */
+.examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip.example { background: var(--brand-soft); border-color: transparent; color: #3730a3; }
+.fix-note { display: block; margin-top: 4px; color: #6b7280; }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
