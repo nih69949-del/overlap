@@ -16,6 +16,7 @@ import {
 } from "@/lib/time";
 import { clearMe, getMe, getOwnerToken, lastName, saveMe, type Me } from "@/lib/local";
 import { LIMITS, type EventPayload, type PublicResponse } from "@/lib/types";
+import { googleCalendarUrl, icsUrl, outlookCalendarUrl } from "@/lib/calendar";
 
 const POLL_MS = 5000;
 const SAVE_DELAY_MS = 600;
@@ -183,7 +184,7 @@ export default function EventClient({ initial, isNew }: { initial: EventPayload;
   // Everyone's responses, with yours swapped for what's on screen right now.
   const responses: PublicResponse[] = useMemo(() => {
     const list = payload.responses.filter((r) => r.name !== me?.name);
-    if (me) list.push({ name: me.name, slots: [...mySlots] });
+    if (me) list.push({ name: me.name, slots: [...mySlots], rsvp: null });
     return list.sort((a, b) => a.name.localeCompare(b.name));
   }, [payload.responses, me, mySlots]);
 
@@ -504,12 +505,7 @@ function FinalBanner(props: {
   onClear: () => void;
 }) {
   const { title, id, start, end, tz, shareUrl, isOwner, onClear } = props;
-  const g = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const google =
-    "https://calendar.google.com/calendar/render?action=TEMPLATE" +
-    `&text=${encodeURIComponent(title)}` +
-    `&dates=${g(start)}/${g(end)}` +
-    `&details=${encodeURIComponent("Scheduled with Overlap: " + shareUrl)}`;
+  const cal = { id, title, start, end, pageUrl: shareUrl };
   return (
     <section className="card final-banner">
       <div>
@@ -517,11 +513,14 @@ function FinalBanner(props: {
         <strong>{formatRange(start, end, tz)}</strong>
       </div>
       <div className="row wrap">
-        <a className="primary" href={google} target="_blank" rel="noopener noreferrer">
+        <a className="primary" href={googleCalendarUrl(cal)} target="_blank" rel="noopener noreferrer">
           Add to Google Calendar
         </a>
-        <a className="secondary" href={`/api/events/${id}/ics`}>
-          Apple / Outlook (.ics)
+        <a className="secondary" href={icsUrl(id)}>
+          Apple / iPhone
+        </a>
+        <a className="secondary" href={outlookCalendarUrl(cal)} target="_blank" rel="noopener noreferrer">
+          Outlook
         </a>
         {isOwner && (
           <button className="link" onClick={onClear}>

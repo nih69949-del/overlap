@@ -36,10 +36,13 @@ export async function PUT(request: Request, ctx: RouteContext<"/api/events/[id]/
     endMinute: event.end_minute,
     timezone: event.timezone,
   }).length;
-  const raw = Array.isArray(body.slots) ? body.slots : [];
+  const raw = Array.isArray(body.slots) && event.kind !== "fixed" ? body.slots : [];
   const slots = [...new Set(raw.map(Number))]
     .filter((n) => Number.isInteger(n) && n >= 0 && n < slotCount)
     .sort((a, b) => a - b);
+  // Set-time events collect Going / Maybe / Can't instead of times.
+  const rsvp =
+    event.kind === "fixed" && (body.rsvp === "yes" || body.rsvp === "maybe" || body.rsvp === "no") ? body.rsvp : null;
 
   const responses = await store.listResponses(id);
   const existing = responses.find((r) => r.name.toLowerCase() === name.toLowerCase());
@@ -50,7 +53,7 @@ export async function PUT(request: Request, ctx: RouteContext<"/api/events/[id]/
     if (!old || !tokenMatches(token, old.token_hash)) return error("You can only rename your own response.", 403);
     if (existing) return error(`Someone named "${name}" already responded. Try adding a last initial.`, 409);
     await store.deleteResponse(id, old.name);
-    await store.upsertResponse({ event_id: id, name, slots, token_hash: old.token_hash, updated_at: now() });
+    await store.upsertResponse({ event_id: id, name, slots, rsvp: rsvp ?? old.rsvp ?? null, token_hash: old.token_hash, updated_at: now() });
     return NextResponse.json({ name, token });
   }
 
@@ -58,14 +61,14 @@ export async function PUT(request: Request, ctx: RouteContext<"/api/events/[id]/
     if (!tokenMatches(token, existing.token_hash)) {
       return error(`Someone named "${name}" already responded. If that's you, open this link on the device you used before, or add a last initial.`, 409);
     }
-    await store.upsertResponse({ ...existing, slots, updated_at: now() });
+    await store.upsertResponse({ ...existing, slots, rsvp: rsvp ?? existing.rsvp ?? null, updated_at: now() });
     return NextResponse.json({ name: existing.name, token });
   }
 
   if (responses.length >= LIMITS.maxResponses) return error("This event is full.", 409);
 
   const newSecret = newToken();
-  await store.upsertResponse({ event_id: id, name, slots, token_hash: hashToken(newSecret), updated_at: now() });
+  await store.upsertResponse({ event_id: id, name, slots, rsvp, token_hash: hashToken(newSecret), updated_at: now() });
   return NextResponse.json({ name, token: newSecret });
 }
 

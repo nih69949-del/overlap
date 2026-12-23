@@ -5,7 +5,10 @@ import type { EventPayload, PublicEvent } from "./types";
 export function toPublicEvent(e: EventRow): PublicEvent {
   return {
     id: e.id,
+    kind: e.kind ?? "poll",
     title: e.title,
+    location: e.location ?? null,
+    notes: e.notes ?? null,
     dates: e.dates,
     startMinute: e.start_minute,
     endMinute: e.end_minute,
@@ -18,7 +21,7 @@ export function toPublicEvent(e: EventRow): PublicEvent {
 export function toPayload(e: EventRow, responses: ResponseRow[]): EventPayload {
   return {
     event: toPublicEvent(e),
-    responses: responses.map((r) => ({ name: r.name, slots: r.slots })),
+    responses: responses.map((r) => ({ name: r.name, slots: r.slots, rsvp: r.rsvp ?? null })),
   };
 }
 

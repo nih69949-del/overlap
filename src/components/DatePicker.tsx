@@ -18,11 +18,13 @@ export default function DatePicker({
   onChange,
   max,
   focusDate,
+  single = false,
 }: {
   selected: string[];
   onChange: (dates: string[]) => void;
   max: number;
   focusDate?: string; // show this date's month when it changes
+  single?: boolean; // pick exactly one day (for set-time events)
 }) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -62,6 +64,10 @@ export default function DatePicker({
   }
 
   function apply(date: string, adding: boolean) {
+    if (single) {
+      onChange([date]);
+      return;
+    }
     const next = new Set(selectedSet);
     if (adding) {
       if (next.size >= max) return;
@@ -73,13 +79,13 @@ export default function DatePicker({
   function onPointerDown(e: React.PointerEvent, date: string) {
     e.preventDefault();
     (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
-    const adding = !selectedSet.has(date);
+    const adding = single || !selectedSet.has(date);
     drag.current = { adding, touched: new Set([date]) };
     apply(date, adding);
   }
 
   function onPointerMove(e: React.PointerEvent) {
-    if (!drag.current) return;
+    if (!drag.current || single) return;
     const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
     const date = el?.closest<HTMLElement>("[data-date]")?.dataset.date;
     if (!date || date < todayStr || drag.current.touched.has(date)) return;

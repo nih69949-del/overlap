@@ -2,6 +2,9 @@
 
 create table if not exists public.events (
   id           text primary key,
+  kind         text not null default 'poll' check (kind in ('poll', 'fixed')),
+  location     text,
+  notes        text,
   title        text not null,
   dates        text[] not null,
   start_minute int  not null,
@@ -17,6 +20,7 @@ create table if not exists public.responses (
   event_id   text not null references public.events (id) on delete cascade,
   name       text not null,
   slots      int[] not null default '{}',
+  rsvp       text check (rsvp in ('yes', 'maybe', 'no')),
   token_hash text not null,
   updated_at timestamptz not null default now(),
   primary key (event_id, name)

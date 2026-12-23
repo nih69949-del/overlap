@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import EventClient from "@/components/EventClient";
+import FixedEventClient from "@/components/FixedEventClient";
 import { isEventId } from "@/lib/ids";
 import { loadEvent } from "@/lib/events";
-import { formatDay } from "@/lib/time";
+import { eventSlots, formatDay, formatMinute, localParts, shortTzName, SLOT_MINUTES } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +18,20 @@ export async function generateMetadata({ params }: PageProps<"/e/[id]">): Promis
     event.dates.length === 1
       ? formatDay(event.dates[0])
       : `${formatDay(event.dates[0])} – ${formatDay(event.dates[event.dates.length - 1])}`;
-  const who = responses.length === 0 ? "Be the first to add your times." : `${responses.length} responded so far.`;
+  let description: string;
+  if (event.kind === "fixed") {
+    const slots = eventSlots(event);
+    const s = localParts(slots[0], event.timezone);
+    const e = localParts(slots[slots.length - 1] + SLOT_MINUTES * 60000, event.timezone);
+    description = `${formatDay(s.date, "long")}, ${formatMinute(s.minute)}–${formatMinute(e.minute)} ${shortTzName(event.timezone)}. Tap to add it to your calendar.`;
+  } else {
+    const who = responses.length === 0 ? "Be the first to add your times." : `${responses.length} responded so far.`;
+    description = `When are you free? ${range}. ${who}`;
+  }
   return {
     title: `${event.title} · Overlap`,
-    description: `When are you free? ${range}. ${who}`,
-    openGraph: { title: event.title, description: `When are you free? ${range}. ${who}` },
+    description,
+    openGraph: { title: event.title, description },
     robots: { index: false }, // event pages are private-ish; keep them out of Google
   };
 }
@@ -32,5 +42,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/e/
   const data = await loadEvent(id);
   if (!data) notFound();
   const sp = await searchParams;
-  return <EventClient initial={data} isNew={sp.new === "1"} />;
+  const isNew = sp.new === "1";
+  return data.event.kind === "fixed" ? (
+    <FixedEventClient initial={data} isNew={isNew} />
+  ) : (
+    <EventClient initial={data} isNew={isNew} />
+  );
 }

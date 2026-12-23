@@ -9,7 +9,8 @@ export default function Home() {
         <h1>Find a time that works for everyone.</h1>
         <p className="lead">
           Pick some days, send one link to the group chat, and everyone drags over when they&apos;re free. Overlap
-          shows the best time. No accounts, no app to download.
+          shows the best time. Already know the time? Share it, and everyone adds it to their calendar in one tap.
+          No accounts, no app to download.
         </p>
         <ol className="steps">
           <li>

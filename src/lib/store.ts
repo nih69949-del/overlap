@@ -12,7 +12,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type EventRow = {
   id: string;
+  kind: "poll" | "fixed"; // poll = find a time; fixed = the time is already set
   title: string;
+  location: string | null;
+  notes: string | null;
   dates: string[];
   start_minute: number;
   end_minute: number;
@@ -27,6 +30,7 @@ export type ResponseRow = {
   event_id: string;
   name: string;
   slots: number[];
+  rsvp: "yes" | "maybe" | "no" | null; // for set-time events
   token_hash: string;
   updated_at: string;
 };
@@ -111,7 +115,8 @@ class FileStore implements Store {
     });
   }
   async getEvent(id: string) {
-    return (await this.read()).events[id] ?? null;
+    const e = (await this.read()).events[id];
+    return e ? { ...e, kind: e.kind ?? "poll", location: e.location ?? null, notes: e.notes ?? null } : null;
   }
   async updateFinal(id: string, start: number | null, end: number | null) {
     await this.change((d) => {

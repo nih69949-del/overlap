@@ -7,6 +7,8 @@ export type Parsed = {
   dates: string[]; // "YYYY-MM-DD", sorted
   startMinute: number | null;
   endMinute: number | null;
+  // "range" = "3-5pm", "single" = "at 3pm", "part" = "after school", null = none
+  timeKind: "range" | "single" | "part" | null;
 };
 
 const MAX_DATES = 31;
@@ -101,6 +103,7 @@ export function parseTitle(input: string, now: Date = new Date()): Parsed {
   const dates: Date[] = [];
   let startMinute: number | null = null;
   let endMinute: number | null = null;
+  let timeKind: Parsed["timeKind"] = null;
 
   // Finds a pattern, hands each match to `use`, and blanks out the matched
   // words when `use` says they were understood.
@@ -126,6 +129,7 @@ export function parseTitle(input: string, now: Date = new Date()): Parsed {
       if (start == null || start >= end) return false;
       startMinute = floor30(start);
       endMinute = ceil30(end);
+      timeKind = "range";
       return true;
     },
   );
@@ -137,6 +141,7 @@ export function parseTitle(input: string, now: Date = new Date()): Parsed {
       if (t == null) return false;
       startMinute = floor30(t);
       endMinute = Math.min(24 * 60, floor30(t) + 120);
+      timeKind = "single";
       return true;
     });
   }
@@ -148,6 +153,7 @@ export function parseTitle(input: string, now: Date = new Date()): Parsed {
       if (t == null) return false;
       startMinute = floor30(t);
       endMinute = Math.min(24 * 60, floor30(t) + 120);
+      timeKind = "single";
       return true;
     });
   }
@@ -161,6 +167,7 @@ export function parseTitle(input: string, now: Date = new Date()): Parsed {
     if (w === "tonight" && startMinute == null) {
       startMinute = 17 * 60;
       endMinute = 22 * 60;
+      timeKind = "part";
     }
     return true;
   });
@@ -279,6 +286,7 @@ export function parseTitle(input: string, now: Date = new Date()): Parsed {
     take(p.re, () => {
       startMinute = p.start;
       endMinute = p.end;
+      timeKind = "part";
       return p.remove;
     });
   }
@@ -286,7 +294,7 @@ export function parseTitle(input: string, now: Date = new Date()): Parsed {
   // --- Clean up the name ---
   const title = tidy(text) || input.trim();
   const unique = [...new Set(dates.filter((d) => d >= today).map(ymd))].sort().slice(0, MAX_DATES);
-  return { title, dates: unique, startMinute, endMinute };
+  return { title, dates: unique, startMinute, endMinute, timeKind };
 }
 
 // Removes leftover joining words ("on", "at", "this", commas…) at the ends

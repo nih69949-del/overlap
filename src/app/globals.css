@@ -197,3 +197,67 @@ select { width: auto; }
   border-radius: 10px; padding: 8px 12px; animation: pop 0.15s ease-out;
 }
 @keyframes pop { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Event type switch ---------- */
+.mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #f3f4f6; padding: 5px; border-radius: 14px; }
+.mode button {
+  border: 0; background: transparent; border-radius: 10px; padding: 10px 12px; text-align: left;
+  display: flex; flex-direction: column; gap: 2px; color: var(--muted);
+}
+.mode button strong { color: var(--text); font-size: 1rem; }
+.mode button span { font-size: 0.8rem; }
+.mode button.on { background: #fff; box-shadow: var(--shadow); }
+.mode button.on strong { color: var(--brand); }
+.suggest {
+  align-self: flex-start; border: 1px dashed var(--brand); background: #fff; color: var(--text);
+  border-radius: 10px; padding: 7px 12px; font-size: 0.9rem;
+}
+.suggest strong { color: var(--brand); }
+.field.optional textarea { resize: vertical; }
+
+/* ---------- Set-time event page ---------- */
+.event.fixed { max-width: 640px; }
+.invite { padding: 26px 24px; display: flex; flex-direction: column; gap: 14px; }
+.invite h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); letter-spacing: -0.02em; line-height: 1.1; }
+.eyebrow.brand { color: var(--brand); }
+.when { display: flex; align-items: center; gap: 16px; }
+.when > div:last-child { display: flex; flex-direction: column; }
+.when-day { font-size: 1.2rem; }
+.when-time { font-size: 1.1rem; }
+.cal-icon {
+  width: 64px; height: 68px; border-radius: 14px; border: 1.5px solid var(--line); overflow: hidden; flex: none;
+  display: flex; flex-direction: column; align-items: center; background: #fff;
+}
+.cal-icon span { width: 100%; text-align: center; background: #ef4444; color: #fff; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; padding: 3px 0; }
+.cal-icon strong { font-size: 1.7rem; line-height: 1.6; }
+.detail { font-size: 1rem; color: #374151; overflow-wrap: anywhere; }
+.detail.notes { white-space: pre-wrap; background: #f9fafb; border-radius: 10px; padding: 10px 12px; }
+.add-cal { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+.add-cal-label { font-weight: 700; padding-top: 8px; }
+.add-cal-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cal-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 10px; border-radius: 12px;
+  border: 1.5px solid var(--line); background: #fff; color: var(--text); font-weight: 600; text-decoration: none;
+}
+.cal-btn:hover { border-color: var(--brand); background: var(--brand-soft); }
+.cal-dot { width: 10px; height: 10px; border-radius: 50%; }
+.cal-dot.google { background: #4285f4; }
+.cal-dot.apple { background: #111827; }
+.cal-dot.outlook { background: #0f6cbd; }
+.rsvp { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.rsvp h2 { font-size: 1.15rem; }
+.rsvp-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rsvp-btn { border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 12px 8px; font-weight: 600; color: var(--text); }
+.rsvp-btn.yes:hover:not(:disabled), .rsvp-btn.yes.on { border-color: #16a34a; background: var(--free-soft); color: #166534; }
+.rsvp-btn.maybe:hover:not(:disabled), .rsvp-btn.maybe.on { border-color: #d97706; background: #fef3c7; color: #92400e; }
+.rsvp-btn.no:hover:not(:disabled), .rsvp-btn.no.on { border-color: #dc2626; background: #fee2e2; color: #991b1b; }
+.rsvp-done { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rsvp-lists { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+.rsvp-pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 0.85rem; font-weight: 600; }
+.rsvp-pill.yes { background: var(--free-soft); color: #166534; }
+.rsvp-pill.maybe { background: #fef3c7; color: #92400e; }
+.rsvp-pill.no { background: #fee2e2; color: #991b1b; }
+@media (max-width: 480px) {
+  .add-cal-buttons { grid-template-columns: 1fr; }
+  .mode button span { display: none; }
+}

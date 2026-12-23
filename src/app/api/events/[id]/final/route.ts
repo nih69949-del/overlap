@@ -12,6 +12,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/events/[id]
   const store = getStore();
   const event = await store.getEvent(id);
   if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (event.kind === "fixed") {
+    return NextResponse.json({ error: "This event already has a set time." }, { status: 400 });
+  }
   if (!tokenMatches(body.ownerToken, event.owner_hash)) {
     return NextResponse.json({ error: "Only the person who made this event can pick the time." }, { status: 403 });
   }

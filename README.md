@@ -7,6 +7,16 @@ No accounts, no app to download, and it's free to run.
 
 ## What it does
 
+There are two kinds of events:
+
+- **Find a time:** the group votes on when (details below).
+- **Set the time:** for something already decided, like "Work meeting Thursday 3pm". The shared page
+  shows the time in each person's own time zone, with one-tap **Add to calendar** buttons (Google,
+  Apple/iPhone, Outlook), an optional place and notes, a countdown, and a Going / Maybe / Can't go
+  reply. If you type an exact day and time while in "Find a time", it offers to switch for you.
+
+For "Find a time" events:
+
 - **Create an event:** name it, click or drag across days on a calendar (or tap "Next week"), and pick
   a time window.
 - **Smart names:** type when as part of the name, like "Bio meeting Friday 3-5pm", "Study group next

@@ -4,12 +4,13 @@ import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import DatePicker, { toDateStr } from "./DatePicker";
 import { browserTimeZone, formatDay, formatMinute, shortTzName } from "@/lib/time";
-import { parseTitle } from "@/lib/parse";
-import { LIMITS } from "@/lib/types";
+import { parseTitle, type Parsed } from "@/lib/parse";
+import { LIMITS, type EventKind } from "@/lib/types";
 import { saveOwnerToken } from "@/lib/local";
 
 // Every half hour from midnight to midnight.
 const TIMES = Array.from({ length: 49 }, (_, i) => i * 30);
+const timeLabel = (m: number) => (m === 24 * 60 ? "Midnight" : formatMinute(m));
 
 function nextDays(count: number, weekdaysOnly: boolean): string[] {
   const out: string[] = [];
@@ -42,13 +43,23 @@ function useBrowserTz() {
   );
 }
 
+// For a set-time event, "at 3pm" means a 1-hour meeting (not a 2-hour window).
+function fixedTimes(p: Parsed): { start: number; end: number } | null {
+  if (p.startMinute == null || p.endMinute == null) return null;
+  if (p.timeKind === "single") return { start: p.startMinute, end: Math.min(24 * 60, p.startMinute + 60) };
+  return { start: p.startMinute, end: p.endMinute };
+}
+
 export default function CreateForm() {
   const router = useRouter();
   const detectedTz = useBrowserTz();
+  const [kind, setKind] = useState<EventKind>("poll");
   const [title, setTitle] = useState("");
   const [dates, setDates] = useState<string[]>([]);
   const [start, setStart] = useState(9 * 60);
   const [end, setEnd] = useState(17 * 60);
+  const [location, setLocation] = useState("");
+  const [notes, setNotes] = useState("");
   const [tzChoice, setTzChoice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,27 +68,43 @@ export default function CreateForm() {
   const lastAutoTime = useRef("");
   const parsed = useMemo(() => parseTitle(title), [title]);
 
-  // When the name mentions a date or time ("Bio meeting Friday 3-5pm"), pick
-  // it on the calendar and time boxes. It only changes them when that part of
-  // the name changes, so clicking the calendar yourself still sticks.
-  function onTitleChange(value: string) {
-    setTitle(value);
-    const p = parseTitle(value);
-    // Dates and times are tracked separately, so adding "in the morning"
-    // doesn't undo days you clicked yourself.
+  // Fill in the calendar and times from what was typed in the name.
+  function applyParsed(p: Parsed, mode: EventKind, force = false) {
     const datesKey = p.dates.join(",");
-    if (datesKey !== lastAutoDates.current) {
+    if (force || datesKey !== lastAutoDates.current) {
       lastAutoDates.current = datesKey;
-      if (p.dates.length) setDates(p.dates);
+      if (p.dates.length) setDates(mode === "fixed" ? [p.dates[0]] : p.dates);
     }
     const timeKey = `${p.startMinute}-${p.endMinute}`;
-    if (timeKey !== lastAutoTime.current) {
+    if (force || timeKey !== lastAutoTime.current) {
       lastAutoTime.current = timeKey;
-      if (p.startMinute != null && p.endMinute != null) {
-        setStart(p.startMinute);
-        setEnd(p.endMinute);
+      const t = mode === "fixed" ? fixedTimes(p) : p.startMinute != null ? { start: p.startMinute, end: p.endMinute! } : null;
+      if (t) {
+        setStart(t.start);
+        setEnd(t.end);
       }
     }
+  }
+
+  function onTitleChange(value: string) {
+    setTitle(value);
+    applyParsed(parseTitle(value), kind);
+  }
+
+  function switchKind(next: EventKind) {
+    if (next === kind) return;
+    setKind(next);
+    setError(null);
+    if (next === "fixed") {
+      // One date, and a 1-hour meeting unless the name says otherwise.
+      setDates((d) => (d.length ? [d[0]] : d));
+      if (!fixedTimes(parsed)) setEnd(Math.min(24 * 60, start + 60));
+    } else if (parsed.startMinute == null) {
+      // Back to voting: offer a full day's window.
+      setStart(9 * 60);
+      setEnd(17 * 60);
+    }
+    applyParsed(parsed, next, true);
   }
 
   const timezone = tzChoice ?? (detectedTz || "UTC");
@@ -93,14 +120,23 @@ export default function CreateForm() {
     e.preventDefault();
     setError(null);
     if (!title.trim()) return setError("Give your event a name.");
-    if (dates.length === 0) return setError("Pick at least one date on the calendar.");
+    if (dates.length === 0) return setError(kind === "fixed" ? "Pick the date on the calendar." : "Pick at least one date on the calendar.");
     if (end <= start) return setError("The end time has to be after the start time.");
     setBusy(true);
     try {
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: parsed.title, dates, startMinute: start, endMinute: end, timezone }),
+        body: JSON.stringify({
+          kind,
+          title: parsed.title,
+          dates: kind === "fixed" ? [dates[0]] : dates,
+          startMinute: start,
+          endMinute: end,
+          timezone,
+          location: kind === "fixed" ? location : undefined,
+          notes: kind === "fixed" ? notes : undefined,
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Something went wrong.");
@@ -112,50 +148,91 @@ export default function CreateForm() {
     }
   }
 
+  // Typed one exact day and time in "Find a time"? Offer to just set it.
+  const looksDecided = kind === "poll" && parsed.dates.length === 1 && parsed.timeKind === "single";
+
   return (
     <form className="card create" onSubmit={submit}>
+      <div className="mode" role="radiogroup" aria-label="Kind of event">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={kind === "poll"}
+          className={kind === "poll" ? "on" : ""}
+          onClick={() => switchKind("poll")}
+        >
+          <strong>Find a time</strong>
+          <span>Everyone votes on when</span>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={kind === "fixed"}
+          className={kind === "fixed" ? "on" : ""}
+          onClick={() => switchKind("fixed")}
+        >
+          <strong>Set the time</strong>
+          <span>Already decided? Just share it</span>
+        </button>
+      </div>
+
       <label className="field">
         <span>
-          What are you planning? <em className="muted">Add when, and we&apos;ll fill it in</em>
+          {kind === "fixed" ? "What's the event?" : "What are you planning?"}{" "}
+          <em className="muted">Add when, and we&apos;ll fill it in</em>
         </span>
         <input
           value={title}
           onChange={(e) => onTitleChange(e.target.value)}
           maxLength={LIMITS.titleLength + 40}
-          placeholder="Bio meeting Friday 3-5pm"
+          placeholder={kind === "fixed" ? "Work meeting Thursday 3pm" : "Bio meeting Friday 3-5pm"}
           autoComplete="off"
           autoFocus
         />
-        <SmartHint parsed={parsed} typed={title} />
+        <SmartHint parsed={parsed} typed={title} kind={kind} />
+        {looksDecided && (
+          <button type="button" className="suggest" onClick={() => switchKind("fixed")}>
+            Already know the time? <strong>Make it a set-time event →</strong>
+          </button>
+        )}
       </label>
 
       <div className="field">
         <span>
-          Which days might work? <em className="muted">Click or drag across days</em>
+          {kind === "fixed" ? "Which day?" : "Which days might work?"}{" "}
+          <em className="muted">{kind === "fixed" ? "Tap a day" : "Click or drag across days"}</em>
         </span>
-        <DatePicker selected={dates} onChange={setDates} max={LIMITS.maxDates} focusDate={parsed.dates[0]} />
-        <div className="chips">
-          <button type="button" className="chip" onClick={() => setDates(nextDays(7, false))}>
-            Next 7 days
-          </button>
-          <button type="button" className="chip" onClick={() => setDates(nextWeekWeekdays())}>
-            Next week (Mon–Fri)
-          </button>
-          <button type="button" className="chip" onClick={() => setDates(nextDays(10, true))}>
-            Next 10 weekdays
-          </button>
-          {dates.length > 0 && (
-            <button type="button" className="chip ghost" onClick={() => setDates([])}>
-              Clear ({dates.length})
+        <DatePicker
+          selected={kind === "fixed" ? dates.slice(0, 1) : dates}
+          onChange={setDates}
+          max={LIMITS.maxDates}
+          focusDate={parsed.dates[0]}
+          single={kind === "fixed"}
+        />
+        {kind === "poll" && (
+          <div className="chips">
+            <button type="button" className="chip" onClick={() => setDates(nextDays(7, false))}>
+              Next 7 days
             </button>
-          )}
-        </div>
+            <button type="button" className="chip" onClick={() => setDates(nextWeekWeekdays())}>
+              Next week (Mon–Fri)
+            </button>
+            <button type="button" className="chip" onClick={() => setDates(nextDays(10, true))}>
+              Next 10 weekdays
+            </button>
+            {dates.length > 0 && (
+              <button type="button" className="chip ghost" onClick={() => setDates([])}>
+                Clear ({dates.length})
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="field">
-        <span>What times of day?</span>
+        <span>{kind === "fixed" ? "What time?" : "What times of day?"}</span>
         <div className="row">
-          <select value={start} onChange={(e) => setStart(Number(e.target.value))} aria-label="No earlier than">
+          <select value={start} onChange={(e) => setStart(Number(e.target.value))} aria-label={kind === "fixed" ? "Starts" : "No earlier than"}>
             {TIMES.slice(0, 48).map((m) => (
               <option key={m} value={m}>
                 {formatMinute(m)}
@@ -163,10 +240,10 @@ export default function CreateForm() {
             ))}
           </select>
           <span className="muted">to</span>
-          <select value={end} onChange={(e) => setEnd(Number(e.target.value))} aria-label="No later than">
+          <select value={end} onChange={(e) => setEnd(Number(e.target.value))} aria-label={kind === "fixed" ? "Ends" : "No later than"}>
             {TIMES.slice(1).map((m) => (
               <option key={m} value={m}>
-                {m === 24 * 60 ? "Midnight" : formatMinute(m)}
+                {timeLabel(m)}
               </option>
             ))}
           </select>
@@ -186,9 +263,30 @@ export default function CreateForm() {
         </details>
       </div>
 
+      {kind === "fixed" && (
+        <div className="field optional">
+          <span>
+            Where? <em className="muted">Optional</em>
+          </span>
+          <input
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            maxLength={LIMITS.locationLength}
+            placeholder="Room 204, or a Zoom / Meet link"
+          />
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            maxLength={LIMITS.notesLength}
+            rows={2}
+            placeholder="Notes (optional): agenda, what to bring…"
+          />
+        </div>
+      )}
+
       {error && <p className="error">{error}</p>}
       <button className="primary big" disabled={busy}>
-        {busy ? "Creating…" : "Create event and get a link"}
+        {busy ? "Creating…" : kind === "fixed" ? "Create event and get a link" : "Create poll and get a link"}
       </button>
     </form>
   );
@@ -196,16 +294,16 @@ export default function CreateForm() {
 
 // Shows what was understood from the name, e.g.
 // "Picked Fri, Dec 25 · 3 PM–5 PM. It'll be called "Bio meeting"."
-function SmartHint({ parsed, typed }: { parsed: ReturnType<typeof parseTitle>; typed: string }) {
-  const hasDates = parsed.dates.length > 0;
-  const hasTime = parsed.startMinute != null && parsed.endMinute != null;
-  if (!hasDates && !hasTime) return null;
+function SmartHint({ parsed, typed, kind }: { parsed: Parsed; typed: string; kind: EventKind }) {
+  const days = kind === "fixed" ? parsed.dates.slice(0, 1) : parsed.dates;
+  const t = kind === "fixed" ? fixedTimes(parsed) : parsed.startMinute != null ? { start: parsed.startMinute, end: parsed.endMinute! } : null;
+  if (days.length === 0 && !t) return null;
   const when = [
-    hasDates &&
-      (parsed.dates.length <= 3
-        ? parsed.dates.map((d) => formatDay(d)).join(", ")
-        : `${parsed.dates.length} days, ${formatDay(parsed.dates[0])} – ${formatDay(parsed.dates[parsed.dates.length - 1])}`),
-    hasTime && `${formatMinute(parsed.startMinute!)}–${parsed.endMinute === 1440 ? "Midnight" : formatMinute(parsed.endMinute!)}`,
+    days.length > 0 &&
+      (days.length <= 3
+        ? days.map((d) => formatDay(d)).join(", ")
+        : `${days.length} days, ${formatDay(days[0])} – ${formatDay(days[days.length - 1])}`),
+    t && `${formatMinute(t.start)}–${timeLabel(t.end)}`,
   ]
     .filter(Boolean)
     .join(" · ");
